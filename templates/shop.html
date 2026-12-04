@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "macros.html" import product_card %}
+{% block title %}Shop - {{ store_name }}{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url_for('customer.home') }}">Home</a><span aria-hidden="true">/</span><span>Shop</span>
+</nav>
+<header class="shop-heading">
+  <div>
+    <p class="eyebrow section-eyebrow">THE CRAFT LIVING COLLECTION</p>
+    <h1>{% if q %}Results for “{{ q }}”{% elif category %}{{ category }}{% elif only_sale %}Pieces on sale{% elif only_new %}New arrivals{% else %}Shop furniture{% endif %}</h1>
+    <p class="shop-intro">Thoughtful furniture for the rooms and routines that make a home.</p>
+  </div>
+  <p class="shop-count"><strong>{{ products | length }}</strong> product(s) found</p>
+</header>
+
+<div class="shop-layout">
+  <aside class="shop-sidebar" aria-label="Product filters">
+    <div class="filter-heading">
+      <h2>Filters</h2>
+      <a href="{{ url_for('customer.shop') }}">Clear all</a>
+    </div>
+    <form class="shop-filter-form" method="get" action="{{ url_for('customer.shop') }}">
+      <div class="filter-group filter-search">
+        <label for="shop-query">Search</label>
+        <input id="shop-query" type="text" name="q" placeholder="What are you looking for?" value="{{ q }}">
+      </div>
+      <div class="filter-group">
+        <label for="shop-category">Category</label>
+        <select id="shop-category" name="category">
+          <option value="">All categories</option>
+          {% for c in categories %}<option value="{{ c }}" {{ 'selected' if c == category }}>{{ c }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-group">
+        <span class="filter-label">Collections</span>
+        <label class="filter-check"><input type="checkbox" name="sale" value="1" {{ 'checked' if only_sale }}> On sale</label>
+        <label class="filter-check"><input type="checkbox" name="new" value="1" {{ 'checked' if only_new }}> New arrivals</label>
+      </div>
+      <div class="filter-actions">
+        <button class="btn" type="submit">Apply filters</button>
+        <a href="{{ url_for('customer.shop') }}">Reset</a>
+      </div>
+    </form>
+  </aside>
+
+  <section class="shop-results" aria-label="Products">
+    <div class="results-toolbar">
+      <span class="results-label">Showing <strong>{{ products | length }}</strong> pieces</span>
+      <form method="get" action="{{ url_for('customer.shop') }}" class="sort-form">
+        {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+        {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+        {% if only_sale %}<input type="hidden" name="sale" value="1">{% endif %}
+        {% if only_new %}<input type="hidden" name="new" value="1">{% endif %}
+        <label for="shop-sort">Sort by</label>
+        <select id="shop-sort" name="sort" onchange="this.form.submit()">
+          {% for key, (label, _sql) in sort_options.items() %}<option value="{{ key }}" {{ 'selected' if key == sort }}>{{ label }}</option>{% endfor %}
+        </select>
+        <noscript><button class="btn small" type="submit">Sort</button></noscript>
+      </form>
+    </div>
+
+    {% if products %}
+      <div class="grid shop-grid">
+        {% for p in products %}{{ product_card(p) }}{% endfor %}
+      </div>
+    {% else %}
+      <div class="shop-empty">
+        <span class="empty-mark" aria-hidden="true">CL</span>
+        <h2>No products match your search</h2>
+        <p>Try another search or clear your filters to browse the full collection.</p>
+        <a class="btn" href="{{ url_for('customer.shop') }}">View all products</a>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

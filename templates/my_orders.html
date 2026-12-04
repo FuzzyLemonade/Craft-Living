@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}My orders - {{ store_name }}{% endblock %}
+{% block content %}
+<div class="account-page-heading">
+  <div><p class="eyebrow">Your Craft Living account</p><h1>My orders</h1><p class="muted">A record of the pieces you've chosen for your space.</p></div>
+  <a class="btn outline" href="{{ url_for('customer.shop') }}">Continue shopping <span aria-hidden="true">→</span></a>
+</div>
+<div class="orders-list">
+{% for o in orders %}
+  <article class="customer-order-card">
+    <div class="customer-order-top">
+      <div><span class="order-label">ORDER</span><h2>#{{ '%06d' % o.order_id }}</h2><small>{{ o.order_date | dt }}</small></div>
+      <div class="customer-order-status"><span class="pill">{{ o.status }}</span><span class="pill {{ 'good' if o.payment_status == 'Paid' else 'warn' }}">{{ o.payment_status }}</span></div>
+    </div>
+    <div class="customer-order-items">{% for it in o['items'] %}<span>{{ it.quantity }} × {{ it.name }}</span>{% if not loop.last %}<i>·</i>{% endif %}{% endfor %}</div>
+    <div class="customer-order-bottom"><div><small>ORDER TOTAL</small><strong>{{ o.total_amount | peso }}</strong></div><a class="btn small outline" href="{{ url_for('customer.receipt', order_id=o.order_id) }}">View receipt <span aria-hidden="true">→</span></a></div>
+  </article>
+{% else %}
+  <div class="orders-empty"><span class="orders-empty-mark">CL</span><h2>Your story with us starts here.</h2><p>You haven't placed an order yet. Explore the collection and find something that feels at home.</p><a class="btn" href="{{ url_for('customer.shop') }}">Explore the collection</a></div>
+{% endfor %}
+</div>
+{% endblock %}

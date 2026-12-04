@@ -1,0 +1,5 @@
+# Only for running etl/send_to_warehouse.py on your own computer:
+#   pip install -r etl/requirements-etl.txt
+psycopg2-binary
+python-dotenv
+# (groupmates whose own database is MySQL also need:  mysql-connector-python)

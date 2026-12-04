@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Receipt #{{ order.order_id }} - {{ store_name }}{% endblock %}
+{% block content %}
+{% if just_ordered %}<div class="receipt-confirmation"><span>✓</span><div><strong>Your order has been placed.</strong><small>Thank you for choosing Craft Living. Your order details are below.</small></div></div>{% endif %}
+<div class="receipt-toolbar">{% if session.get('admin_id') %}<a href="{{ url_for('admin.order_detail', order_id=order.order_id) }}">← Back to order</a>{% else %}<a href="{{ url_for('customer.my_orders') }}">← Back to my orders</a>{% endif %}<button class="btn outline no-print" data-print>Print receipt</button></div>
+<div class="receipt receipt-refined" id="receipt">
+  <div class="receipt-head">
+    <div><div class="receipt-wordmark">{{ store_name }}</div><small>FURNITURE · HOME · LIVING</small></div>
+    <div class="receipt-number"><span>ORDER RECEIPT</span><b>#{{ '%06d' % order.order_id }}</b><small>{{ order.order_date | dt('%b %d, %Y · %I:%M %p') }}</small></div>
+  </div>
+  <div class="receipt-rule"></div>
+  <div class="receipt-parties"><div><small>BILLED TO</small><strong>{{ order.customer_name }}</strong></div><div><small>DELIVER TO</small><strong>{{ order.delivery_address }}</strong></div></div>
+  <div class="receipt-table-wrap"><table>
+    <tr><th>ITEM</th><th class="num">QTY</th><th class="num">PRICE</th><th class="num">TOTAL</th></tr>
+    {% for it in items %}<tr><td>{{ it.name }}</td><td class="num">{{ it.quantity }}</td><td class="num">{{ it.unit_price | peso }}</td><td class="num">{{ it.line_total | peso }}</td></tr>{% endfor %}
+  </table></div>
+  <div class="receipt-bottom"><div class="receipt-statuses"><p><small>PAYMENT METHOD</small><strong>{{ order.payment_method }}</strong></p><p><small>PAYMENT STATUS</small><span class="pill {{ 'good' if order.payment_status == 'Paid' else 'warn' }}">{{ order.payment_status }}</span></p><p><small>ORDER STATUS</small><span class="pill">{{ order.status }}</span></p></div>
+    <div class="totals receipt-totals"><p>Subtotal <b>{{ subtotal | peso }}</b></p><p>Delivery fee <b>{{ order.delivery_fee | peso }}</b></p><p class="grand">Total <b>{{ order.total_amount | peso }}</b></p></div></div>
+  <div class="receipt-thanks"><strong>Thank you for making room for better living.</strong><span>{{ store_name }}</span></div>
+</div>
+<p class="center no-print receipt-actions">{% if session.get('admin_id') %}<a class="btn outline" href="{{ url_for('admin.order_detail', order_id=order.order_id) }}">Back to order</a>{% else %}<a class="btn" href="{{ url_for('customer.my_orders') }}">View my orders</a>{% endif %}</p>
+{% endblock %}

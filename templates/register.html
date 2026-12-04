@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Create an account - {{ store_name }}{% endblock %}
+{% block content %}
+<section class="account-shell account-shell-register">
+  <div class="account-art account-art-register">
+    <p class="eyebrow">Make room for better living</p>
+    <h1>Thoughtful<br>starts here.</h1>
+    <p>Create an account to make checkout simpler and keep your purchases together.</p>
+    <span class="account-art-caption">CRAFT LIVING · FURNITURE & HOME</span>
+  </div>
+  <div class="account-panel account-panel-register">
+    <p class="eyebrow">Join Craft Living</p>
+    <h2>Create an account</h2>
+    <p class="account-intro">A few details and you're ready to explore.</p>
+    <form method="post" class="form account-form">
+      <div class="account-form-grid">
+        <div class="account-field"><label for="customer-type">Account type</label><select id="customer-type" name="customer_type"><option>Individual</option><option>Corporate</option></select></div>
+        <div class="account-field"><label for="customer-name">Full name or company</label><input id="customer-name" type="text" name="name" autocomplete="name" value="{{ request.form.get('name', '') }}" required></div>
+        <div class="account-field"><label for="customer-email">Email address</label><input id="customer-email" type="email" name="email" autocomplete="email" value="{{ request.form.get('email', '') }}" required></div>
+        <div class="account-field"><label for="customer-phone">Phone</label><input id="customer-phone" type="text" name="phone" autocomplete="tel" value="{{ request.form.get('phone', '') }}"></div>
+        <div class="account-field account-field-full"><label for="customer-password">Password <span>At least 6 characters</span></label><input id="customer-password" type="password" name="password" autocomplete="new-password" required></div>
+        <div class="account-field account-field-full"><label for="customer-address">Delivery address</label><textarea id="customer-address" name="address" rows="3" autocomplete="street-address">{{ request.form.get('address', '') }}</textarea></div>
+      </div>
+      <button class="btn account-submit" type="submit">Create account <span aria-hidden="true">→</span></button>
+    </form>
+    <p class="account-switch">Already have an account? <a href="{{ url_for('customer.login') }}">Log in</a></p>
+  </div>
+</section>
+{% endblock %}

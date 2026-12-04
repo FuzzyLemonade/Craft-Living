@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "macros.html" import product_card %}
+{% block title %}{{ store_name }} - Furniture for considered living{% endblock %}
+{% block content %}
+<section class="hero home-hero">
+  <div class="hero-copy">
+    <p class="eyebrow">A more considered home</p>
+    <h1>Make room for the way you live.</h1>
+    <p>Furniture with warmth, purpose, and a place in your everyday. Find pieces that make your space feel more like yours.</p>
+    <div class="hero-actions">
+      <a class="btn" href="{{ url_for('customer.shop') }}">Explore the collection <span aria-hidden="true">&rarr;</span></a>
+      <span class="hero-note">Designed for everyday living</span>
+    </div>
+  </div>
+  <div class="hero-caption"><span>CRAFT LIVING</span><span>Thoughtful by design</span></div>
+</section>
+
+<section class="home-section category-section" aria-labelledby="category-heading">
+  <div class="section-heading">
+    <div><p class="eyebrow section-eyebrow">Find your fit</p><h2 id="category-heading">Shop by category</h2></div>
+    <p class="section-note">Start with the room, or the piece you've been looking for.</p>
+  </div>
+  <div class="chips">
+    {% for c in categories %}<a class="chip" href="{{ url_for('customer.shop', category=c) }}">{{ c }} <span aria-hidden="true">&rarr;</span></a>{% endfor %}
+  </div>
+</section>
+
+<section class="home-section product-section" aria-labelledby="featured-heading">
+  <div class="section-heading">
+    <div><p class="eyebrow section-eyebrow">Picked for you</p><h2 id="featured-heading">{{ rec_title }}</h2></div>
+    <a class="section-link" href="{{ url_for('customer.shop') }}">Shop all pieces <span aria-hidden="true">&rarr;</span></a>
+  </div>
+  <div class="grid">{% for p in recommended %}{{ product_card(p) }}{% else %}<p class="muted">Nothing here yet.</p>{% endfor %}</div>
+</section>
+
+<section class="home-section product-section" aria-labelledby="new-heading">
+  <div class="section-heading">
+    <div><p class="eyebrow section-eyebrow">Just arrived</p><h2 id="new-heading">New arrivals</h2></div>
+    <a class="section-link" href="{{ url_for('customer.shop', new=1) }}">See all new arrivals <span aria-hidden="true">&rarr;</span></a>
+  </div>
+  <div class="grid">{% for p in new_products %}{{ product_card(p) }}{% else %}<p class="muted">No new products right now.</p>{% endfor %}</div>
+</section>
+
+<section class="home-section product-section sale-section" aria-labelledby="sale-heading">
+  <div class="section-heading">
+    <div><p class="eyebrow section-eyebrow">A little something extra</p><h2 id="sale-heading">Considered finds, special prices</h2></div>
+    <a class="section-link" href="{{ url_for('customer.shop', sale=1) }}">Shop sale <span aria-hidden="true">&rarr;</span></a>
+  </div>
+  <div class="grid">{% for p in sale_products %}{{ product_card(p) }}{% else %}<p class="muted">No sale items right now.</p>{% endfor %}</div>
+</section>
+{% endblock %}

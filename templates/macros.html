@@ -1,0 +1,19 @@
+{# A product "card" used on the home page and the shop page #}
+{% macro product_card(p) %}
+<a class="card" href="{{ url_for('customer.product', product_id=p.product_id) }}">
+  <div class="card-img">
+    {% if p.image_url %}<img src="{{ p.image_url }}" alt="{{ p.name }}">{% else %}<span>{{ p.name[0] }}</span>{% endif %}
+    {% if p.sale_price %}<span class="badge sale">SALE</span>{% elif p.is_new %}<span class="badge new">NEW</span>{% endif %}
+  </div>
+  <div class="card-body">
+    <small>{{ p.category }}</small>
+    <h3>{{ p.name }}</h3>
+    {% if p.sale_price %}
+      <p class="price"><span class="now">{{ p.sale_price | peso }}</span> <s>{{ p.price | peso }}</s></p>
+    {% else %}
+      <p class="price">{{ p.price | peso }}</p>
+    {% endif %}
+    {% if p.stock <= 0 %}<p class="out">Out of stock</p>{% elif p.stock <= p.reorder_level %}<p class="low">Only a few left</p>{% endif %}
+  </div>
+</a>
+{% endmacro %}

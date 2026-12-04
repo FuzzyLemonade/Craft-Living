@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Checkout - {{ store_name }}{% endblock %}
+{% block footer %}{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url_for('customer.home') }}">Home</a><span aria-hidden="true">/</span>
+  <a href="{{ url_for('customer.cart') }}">Your cart</a><span aria-hidden="true">/</span><span>Checkout</span>
+</nav>
+
+<header class="commerce-heading checkout-heading">
+  <div>
+    <p class="eyebrow section-eyebrow">ALMOST HOME</p>
+    <h1>Checkout</h1>
+    <p class="commerce-intro">A few details and we'll take it from here.</p>
+  </div>
+  <a class="checkout-back-link" href="{{ url_for('customer.cart') }}">&larr; Back to cart</a>
+</header>
+
+<div class="checkout-progress" aria-label="Checkout steps">
+  <div class="checkout-step is-current"><span>1</span><div><strong>Delivery</strong><small>Your details</small></div></div>
+  <i aria-hidden="true"></i>
+  <div class="checkout-step is-current"><span>2</span><div><strong>Payment</strong><small>Choose a method</small></div></div>
+  <i aria-hidden="true"></i>
+  <div class="checkout-step"><span>3</span><div><strong>Review</strong><small>Confirm your order</small></div></div>
+</div>
+
+<div class="commerce-layout checkout-layout">
+  <form method="post" class="checkout-form">
+    <section class="checkout-section">
+      <div class="checkout-section-heading">
+        <span class="checkout-number">01</span>
+        <div><h2>Delivery details</h2><p>Where should we deliver your order?</p></div>
+      </div>
+      <div class="checkout-field">
+        <label for="checkout-name">Full name</label>
+        <input id="checkout-name" type="text" value="{{ me.name }}" readonly>
+        <small class="field-note">This is the name on your Craft Living account.</small>
+      </div>
+      <div class="checkout-field">
+        <label for="checkout-address">Delivery address <span>*</span></label>
+        <textarea id="checkout-address" name="address" rows="4" placeholder="House / unit number, street, barangay, city, province, ZIP code" required>{{ request.form.get('address', me.address or '') }}</textarea>
+        <small class="field-note">Include a landmark or delivery instructions if helpful.</small>
+      </div>
+    </section>
+
+    <section class="checkout-section">
+      <div class="checkout-section-heading">
+        <span class="checkout-number">02</span>
+        <div><h2>Payment method</h2><p>Choose how you would like to pay.</p></div>
+      </div>
+      <div class="payment-options">
+        {% for m in methods %}
+          <label class="payment-option">
+            <input type="radio" name="payment_method" value="{{ m }}" {{ 'checked' if request.form.get('payment_method', methods[0]) == m }} required>
+            <span class="payment-option-mark" aria-hidden="true"></span>
+            <span class="payment-option-copy">
+              <strong>{{ m }}</strong>
+              <small>
+                {% if m == 'Cash on Delivery' %}Pay when your order arrives.
+                {% elif m == 'GCash / Maya' %}Use your preferred e-wallet.
+                {% elif m == 'Credit / Debit Card' %}Pay using your card.
+                {% elif m == 'Bank Transfer' %}Transfer details will be provided after ordering.
+                {% else %}Payment instructions will be confirmed by our team.{% endif %}
+              </small>
+            </span>
+          </label>
+        {% endfor %}
+      </div>
+      <p class="checkout-payment-note">Staff will confirm your payment after you place the order. No card details are collected on this page.</p>
+    </section>
+
+    <section class="checkout-section checkout-review">
+      <div class="checkout-section-heading">
+        <span class="checkout-number">03</span>
+        <div><h2>Review your order</h2><p>{{ items | length }} item{% if items | length != 1 %}s{% endif %} in your order</p></div>
+      </div>
+      <div class="checkout-review-items">
+        {% for it in items %}
+          <div class="checkout-review-item">
+            <span class="review-qty">{{ it.qty }} ×</span>
+            <span class="review-name">{{ it.name }}</span>
+            <strong>{{ it.subtotal | peso }}</strong>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <button class="btn checkout-submit" type="submit">Place order <span aria-hidden="true">&rarr;</span></button>
+    <p class="checkout-submit-note">By placing your order, you confirm that your delivery details and selected payment method are correct.</p>
+  </form>
+
+  <aside class="commerce-summary checkout-summary" aria-label="Order summary">
+    <p class="eyebrow section-eyebrow">YOUR ORDER</p>
+    <h2>Order summary</h2>
+    <div class="checkout-summary-items">
+      {% for it in items %}
+        <div class="checkout-summary-item">
+          <div class="checkout-summary-thumb">
+            {% if it.image_url %}<img src="{{ it.image_url }}" alt="" loading="lazy">{% else %}<span>{{ it.name[0] }}</span>{% endif %}
+            <b>{{ it.qty }}</b>
+          </div>
+          <div class="checkout-summary-name"><strong>{{ it.name }}</strong><small>{{ it.category }}</small></div>
+          <strong class="checkout-summary-price">{{ it.subtotal | peso }}</strong>
+        </div>
+      {% endfor %}
+    </div>
+    <div class="summary-divider"></div>
+    <div class="summary-row"><span>Subtotal</span><strong>{{ subtotal | peso }}</strong></div>
+    <div class="summary-row"><span>Delivery fee</span><strong>{{ delivery_fee | peso }}</strong></div>
+    <div class="summary-divider"></div>
+    <div class="summary-total"><span>Total</span><strong>{{ (subtotal + delivery_fee) | peso }}</strong></div>
+    <div class="summary-assurance">
+      <span aria-hidden="true">✓</span>
+      <p><strong>Made for everyday living.</strong><br>Thank you for choosing Craft Living.</p>
+    </div>
+    <a class="summary-continue" href="{{ url_for('customer.cart') }}">Edit cart</a>
+  </aside>
+</div>
+{% endblock %}

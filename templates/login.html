@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Log in - {{ store_name }}{% endblock %}
+{% block content %}
+<section class="account-shell">
+  <div class="account-art account-art-login">
+    <p class="eyebrow">A home, thoughtfully furnished</p>
+    <h1>Welcome<br>back.</h1>
+    <p>Sign in to revisit your selections and keep your orders in one place.</p>
+    <span class="account-art-caption">CRAFT LIVING · FURNITURE & HOME</span>
+  </div>
+  <div class="account-panel">
+    <p class="eyebrow">Your account</p>
+    <h2>Log in</h2>
+    <p class="account-intro">Enter your details to continue.</p>
+    <form method="post" class="form account-form">
+      <label for="login-email">Email address</label><input id="login-email" type="email" name="email" autocomplete="email" placeholder="you@example.com" required>
+      <label for="login-password">Password</label><input id="login-password" type="password" name="password" autocomplete="current-password" placeholder="Your password" required>
+      <button class="btn account-submit" type="submit">Log in <span aria-hidden="true">→</span></button>
+    </form>
+    <p class="account-switch">New to Craft Living? <a href="{{ url_for('customer.register') }}">Create an account</a></p>
+  </div>
+</section>
+{% endblock %}

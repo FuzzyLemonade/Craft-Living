@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name }} - {{ store_name }}{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url_for('customer.home') }}">Home</a><span aria-hidden="true">/</span>
+  <a href="{{ url_for('customer.shop', category=p.category) }}">{{ p.category }}</a><span aria-hidden="true">/</span>
+  <span>{{ p.name }}</span>
+</nav>
+
+<div class="product-detail-layout">
+  <div class="product-visual">
+    <div class="detail-img">
+      {% if p.image_url %}<img src="{{ p.image_url }}" alt="{{ p.name }}" loading="eager">{% else %}<span>{{ p.name[0] }}</span>{% endif %}
+      {% if p.sale_price %}<span class="badge sale">ON SALE</span>{% elif p.is_new %}<span class="badge new">NEW ARRIVAL</span>{% endif %}
+    </div>
+    <p class="image-caption">CRAFT LIVING <span aria-hidden="true">·</span> THOUGHTFUL BY DESIGN</p>
+  </div>
+
+  <section class="product-info" aria-labelledby="product-name">
+    <p class="eyebrow section-eyebrow">{{ p.category }}</p>
+    <h1 id="product-name">{{ p.name }}</h1>
+    {% if p.sale_price %}
+      <p class="price big"><span class="now">{{ p.sale_price | peso }}</span> <s>{{ p.price | peso }}</s></p>
+    {% else %}
+      <p class="price big">{{ p.price | peso }}</p>
+    {% endif %}
+
+    {% if p.description %}<div class="product-description">{{ p.description }}</div>{% endif %}
+
+    <div class="product-availability">
+      <span class="availability-dot {{ 'is-out' if p.stock <= 0 else ('is-low' if p.stock <= p.reorder_level else 'is-in') }}" aria-hidden="true"></span>
+      {% if p.stock <= 0 %}
+        <strong class="out">Out of stock</strong>
+      {% elif p.stock <= p.reorder_level %}
+        <strong class="low">Only {{ p.stock }} left</strong>
+      {% else %}
+        <strong class="ok">In stock</strong>
+      {% endif %}
+    </div>
+
+    {% if p.stock > 0 %}
+      <form method="post" action="{{ url_for('customer.cart_add') }}" class="product-add-form">
+        <input type="hidden" name="product_id" value="{{ p.product_id }}">
+        <div class="quantity-field">
+          <label for="product-qty">Quantity</label>
+          <input id="product-qty" type="number" name="qty" value="1" min="1" max="{{ p.stock }}" required>
+        </div>
+        <button class="btn product-add-button" type="submit">Add to cart <span aria-hidden="true">&rarr;</span></button>
+      </form>
+    {% else %}
+      <button class="btn product-add-button" type="button" disabled>Currently unavailable</button>
+    {% endif %}
+
+    <div class="product-detail-note">
+      <p><strong>Need another piece?</strong><br><a href="{{ url_for('customer.shop') }}">Continue browsing the collection</a></p>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Your Cart - {{ store_name }}{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url_for('customer.home') }}">Home</a><span aria-hidden="true">/</span><span>Your cart</span>
+</nav>
+
+<header class="commerce-heading">
+  <div>
+    <p class="eyebrow section-eyebrow">YOUR SELECTION</p>
+    <h1>Your cart</h1>
+    <p class="commerce-intro">A considered piece, chosen for the way you live.</p>
+  </div>
+  {% if items %}<span class="cart-item-count">{{ items | length }} item{% if items | length != 1 %}s{% endif %}</span>{% endif %}
+</header>
+
+{% if not items %}
+  <section class="cart-empty">
+    <div class="cart-empty-mark" aria-hidden="true">CL</div>
+    <p class="eyebrow section-eyebrow">ROOM FOR SOMETHING GOOD</p>
+    <h2>Your cart is ready for something special.</h2>
+    <p>Browse the collection and add a piece you'll live with for years.</p>
+    <a class="btn" href="{{ url_for('customer.shop') }}">Shop now <span aria-hidden="true">&rarr;</span></a>
+  </section>
+{% else %}
+  <div class="commerce-layout cart-layout">
+    <section class="cart-items" aria-label="Items in your cart">
+      <div class="cart-list-heading">
+        <h2>Items in your cart</h2>
+        <a href="{{ url_for('customer.shop') }}">Continue shopping</a>
+      </div>
+
+      {% for it in items %}
+      <article class="cart-line">
+        <a class="cart-line-image" href="{{ url_for('customer.product', product_id=it.product_id) }}" aria-label="View {{ it.name }}">
+          {% if it.image_url %}
+            <img src="{{ it.image_url }}" alt="{{ it.name }}" loading="lazy">
+          {% else %}
+            <span>{{ it.name[0] }}</span>
+          {% endif %}
+        </a>
+        <div class="cart-line-info">
+          <p class="cart-line-category">{{ it.category }}</p>
+          <h3><a href="{{ url_for('customer.product', product_id=it.product_id) }}">{{ it.name }}</a></h3>
+          <p class="cart-line-unit">{{ it.final_price | peso }} <span>per piece</span></p>
+          {% if it.stock <= 0 %}
+            <span class="pill bad">Out of stock</span>
+          {% elif it.qty >= it.stock %}
+            <span class="pill warn">Maximum available quantity</span>
+          {% endif %}
+          <form method="post" action="{{ url_for('customer.cart_update') }}" class="cart-update-form">
+            <input type="hidden" name="product_id" value="{{ it.product_id }}">
+            <label for="cart-qty-{{ it.product_id }}">Quantity</label>
+            <input id="cart-qty-{{ it.product_id }}" type="number" name="qty" value="{{ it.qty }}" min="0" max="{{ it.stock }}" inputmode="numeric" aria-label="Quantity of {{ it.name }}">
+            <button class="btn small outline" type="submit">Update</button>
+          </form>
+          <form method="post" action="{{ url_for('customer.cart_update') }}" class="cart-remove-form">
+            <input type="hidden" name="product_id" value="{{ it.product_id }}">
+            <input type="hidden" name="qty" value="0">
+            <button class="cart-remove" type="submit">Remove</button>
+          </form>
+        </div>
+        <div class="cart-line-total">
+          <span>Item total</span>
+          <strong>{{ it.subtotal | peso }}</strong>
+        </div>
+      </article>
+      {% endfor %}
+      <p class="cart-update-hint">Set quantity to zero or choose Remove to take an item out of your cart.</p>
+    </section>
+
+    <aside class="commerce-summary" aria-label="Order summary">
+      <p class="eyebrow section-eyebrow">AT A GLANCE</p>
+      <h2>Order summary</h2>
+      <div class="summary-row"><span>Subtotal</span><strong>{{ subtotal | peso }}</strong></div>
+      <div class="summary-row"><span>Estimated delivery</span><strong>{{ delivery_fee | peso }}</strong></div>
+      <div class="summary-divider"></div>
+      <div class="summary-total"><span>Estimated total</span><strong>{{ (subtotal + delivery_fee) | peso }}</strong></div>
+      <p class="summary-note">Delivery fee is estimated and included in your order total.</p>
+      <a class="btn summary-primary" href="{{ url_for('customer.checkout') }}">Proceed to checkout <span aria-hidden="true">&rarr;</span></a>
+      <a class="summary-continue" href="{{ url_for('customer.shop') }}">Continue shopping</a>
+      <div class="summary-assurance">
+        <span aria-hidden="true">✓</span>
+        <p><strong>Thoughtfully selected.</strong><br>Your cart is saved while you browse.</p>
+      </div>
+    </aside>
+  </div>
+{% endif %}
+{% endblock %}

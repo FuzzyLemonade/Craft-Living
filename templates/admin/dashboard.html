@@ -1,0 +1,22 @@
+{% extends "admin/base.html" %}
+{% block title %}Overview{% endblock %}
+{% block heading %}Good day, {{ admin_name }}.{% endblock %}
+{% block content %}
+<div class="admin-welcome-strip"><div><span class="eyebrow">STORE OVERVIEW</span><p>A clear view of what's happening across your store.</p></div><span class="admin-welcome-mark">CL</span></div>
+<div class="stats admin-stats">
+  <div class="stat"><small>Sales this month</small><b>{{ stats.sales_month | peso }}</b><span>MONTH TO DATE</span></div>
+  <div class="stat"><small>Total orders</small><b>{{ stats.orders_total }}</b><span>ALL TIME</span></div>
+  <div class="stat"><small>Pending orders</small><b>{{ stats.orders_pending }}</b><span>NEEDS ATTENTION</span></div>
+  <div class="stat"><small>Customers</small><b>{{ stats.customers }}</b><span>REGISTERED</span></div>
+</div>
+<div class="admin-dashboard-grid">
+  <section class="panel admin-panel"><div class="panel-heading"><div><span class="eyebrow">LATEST ACTIVITY</span><h3>Recent orders</h3></div><a href="{{ url_for('admin.orders') }}">All orders →</a></div>
+    <div class="admin-table-wrap"><table><tr><th>Order</th><th>Customer</th><th>Status</th><th class="num">Total</th></tr>
+    {% for o in recent %}<tr><td><a href="{{ url_for('admin.order_detail', order_id=o.order_id) }}">#{{ '%06d' % o.order_id }}</a></td><td>{{ o.customer_name }}</td><td><span class="pill">{{ o.status }}</span></td><td class="num">{{ o.total_amount | peso }}</td></tr>{% else %}<tr><td colspan="4">No orders yet.</td></tr>{% endfor %}</table></div>
+  </section>
+  <section class="panel admin-panel"><div class="panel-heading"><div><span class="eyebrow">STOCK WATCH</span><h3>Needs restocking</h3></div><a href="{{ url_for('admin.inventory') }}">Inventory →</a></div>
+    <div class="admin-table-wrap"><table><tr><th>Item</th><th class="num">Left</th><th class="num">Reorder at</th></tr>
+    {% for i in low_items %}<tr><td>{{ i.name }}</td><td class="num"><span class="pill {{ 'bad' if i.qty <= 0 else 'warn' }}">{{ i.qty }}</span></td><td class="num">{{ i.reorder_level }}</td></tr>{% else %}<tr><td colspan="3">Everything is well stocked.</td></tr>{% endfor %}</table></div>
+  </section>
+</div>
+{% endblock %}
