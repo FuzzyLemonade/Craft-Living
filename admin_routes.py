@@ -2,7 +2,7 @@
 # admin_routes.py  -  every page an ADMIN (store staff) sees.  All URLs start with /admin
 # Same pattern as customer_routes.py:  URL -> function -> database -> HTML file
 # ------------------------------------------------------------
-from datetime import date
+from datetime import date, timedelta
 from functools import wraps
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash, abort
 from werkzeug.security import check_password_hash
@@ -44,24 +44,149 @@ def logout():
 
 
 # ====================== DASHBOARD ======================
+# Revenue here = ITEM sales (quantity x unit price) of orders that are not cancelled.
+# That is exactly how the warehouse dashboard counts it, so both dashboards show the same numbers.
+# Delivery fees are shown separately.
+
+@admin.app_template_filter("compact")
+def compact(value):
+    """18500 -> ₱18.5K   6426200 -> ₱6.43M   (same style as the warehouse dashboard)"""
+    v = float(value or 0)
+    a = abs(v)
+    if a >= 1_000_000:
+        s = f"{v / 1_000_000:.2f}".rstrip("0").rstrip(".") + "M"
+    elif a >= 1_000:
+        s = f"{v / 1_000:.2f}".rstrip("0").rstrip(".") + "K"
+    else:
+        s = f"{v:.0f}"
+    return "₱" + s
+
+
 @admin.route("/")
 @admin_required
 def dashboard():
-    month_start = date.today().replace(day=1)
+    today = date.today()
+    month_start = today.replace(day=1)
+
+    def months_back(d, n):
+        """First day of the month n months before d."""
+        total = d.year * 12 + (d.month - 1) - n
+        return date(total // 12, total % 12 + 1, 1)
+
+    prev_start = months_back(month_start, 1)
+    # same number of days of last month, so "month to date" compares fairly
+    prev_cut = min(prev_start + timedelta(days=(today - month_start).days + 1), month_start)
+
+    def one(sql, params=()):
+        return query(sql, params, one=True)
+
+    items_sql = """SELECT COALESCE(SUM(i.quantity * i.unit_price), 0) AS sales,
+                          COUNT(DISTINCT o.order_id) AS orders
+                   FROM orders o LEFT JOIN order_items i ON i.order_id = o.order_id
+                   WHERE o.status <> 'Cancelled'"""
+
+    # ---- headline numbers (cancelled orders are never counted as sales) ----
+    all_time = one(items_sql)
+    this_m = one(items_sql + " AND o.order_date >= %s", (month_start,))
+    prev_m = one(items_sql + " AND o.order_date >= %s AND o.order_date < %s", (prev_start, prev_cut))
+    extra = one("""SELECT COALESCE(SUM(delivery_fee), 0) AS delivery_fees,
+                          COUNT(DISTINCT customer_id) AS customers_ordered
+                   FROM orders WHERE status <> 'Cancelled'""")
+    units = one("""SELECT COALESCE(SUM(i.quantity), 0) AS n FROM order_items i
+                   JOIN orders o ON o.order_id = i.order_id WHERE o.status <> 'Cancelled'""")["n"]
+    unpaid = one("""SELECT COUNT(*) AS n, COALESCE(SUM(total_amount), 0) AS amount FROM orders
+                    WHERE status <> 'Cancelled' AND payment_status = 'Unpaid'""")
+
+    def change(now, before):
+        """% change vs the same period last month (None if there is nothing to compare)."""
+        return round((float(now) - float(before)) / float(before) * 100) if before else None
+
     stats = {
-        "sales_month": query("""SELECT COALESCE(SUM(total_amount), 0) AS n FROM orders
-                                WHERE status != 'Cancelled' AND order_date >= %s""", (month_start,), one=True)["n"],
-        "orders_total": query("SELECT COUNT(*) AS n FROM orders", one=True)["n"],
-        "orders_pending": query("SELECT COUNT(*) AS n FROM orders WHERE status = 'Pending'", one=True)["n"],
-        "customers": query("SELECT COUNT(*) AS n FROM customers", one=True)["n"],
+        "revenue": all_time["sales"],
+        "delivery_fees": extra["delivery_fees"],
+        "orders": all_time["orders"],
+        "units": units,
+        "customers_ordered": extra["customers_ordered"],
+        "avg_order": (float(all_time["sales"]) / all_time["orders"]) if all_time["orders"] else 0,
+        "sales_month": this_m["sales"],
+        "sales_change": change(this_m["sales"], prev_m["sales"]),
+        "orders_month": this_m["orders"],
+        "orders_change": change(this_m["orders"], prev_m["orders"]),
+        "customers": one("SELECT COUNT(*) AS n FROM customers")["n"],
+        "orders_total": one("SELECT COUNT(*) AS n FROM orders")["n"],
+        "orders_pending": one("SELECT COUNT(*) AS n FROM orders WHERE status = 'Pending'")["n"],
+        "cancelled": one("SELECT COUNT(*) AS n FROM orders WHERE status = 'Cancelled'")["n"],
+        "unpaid_count": unpaid["n"],
+        "unpaid_amount": unpaid["amount"],
     }
+
+    # ---- revenue by month: the last 12 months, drawn as a line chart ----
+    first_month = months_back(month_start, 11)
+    trend = query("""SELECT to_char(m, 'YYYY-MM') AS ym,
+                            COALESCE(SUM(i.quantity * i.unit_price), 0) AS total,
+                            COUNT(DISTINCT o.order_id) AS orders
+                     FROM generate_series(%s::date, %s::date, interval '1 month') AS m
+                     LEFT JOIN orders o ON date_trunc('month', o.order_date) = m AND o.status <> 'Cancelled'
+                     LEFT JOIN order_items i ON i.order_id = o.order_id
+                     GROUP BY m ORDER BY m""", (first_month, month_start))
+
+    W, H, LEFT, RIGHT, TOP, BOTTOM = 760, 270, 66, 34, 16, 36        # chart size in SVG units
+    plot_w, plot_h = W - LEFT - RIGHT, H - TOP - BOTTOM
+    peak = max([float(t["total"]) for t in trend] + [0])
+    ymax = peak * 1.12 if peak else 1
+    n = len(trend)
+    for k, t in enumerate(trend):
+        t["x"] = round(LEFT + (plot_w * k / (n - 1) if n > 1 else plot_w / 2), 1)
+        t["y"] = round(TOP + plot_h * (1 - float(t["total"]) / ymax), 1)
+    grid = [{"y": round(TOP + plot_h * (1 - k / 4), 1), "value": ymax * k / 4} for k in range(5)]
+    solid = trend[:-1] if n > 1 else trend
+    chart = {
+        "W": W, "H": H, "bottom": TOP + plot_h, "left": LEFT, "right": W - RIGHT,
+        "points": trend, "grid": grid,
+        "line": " ".join(f"{t['x']},{t['y']}" for t in solid),
+        "dash": f"{trend[-2]['x']},{trend[-2]['y']} {trend[-1]['x']},{trend[-1]['y']}" if n > 1 else "",
+        "area": (f"{trend[0]['x']},{TOP + plot_h} " + " ".join(f"{t['x']},{t['y']}" for t in trend)
+                 + f" {trend[-1]['x']},{TOP + plot_h}"),
+    }
+
+    # ---- sales by category and best sellers (item sales) ----
+    categories = query("""SELECT p.category AS name, SUM(i.quantity * i.unit_price) AS total, SUM(i.quantity) AS units
+                          FROM order_items i JOIN orders o ON o.order_id = i.order_id
+                          JOIN products p ON p.product_id = i.product_id
+                          WHERE o.status <> 'Cancelled' GROUP BY p.category ORDER BY total DESC""")
+    cat_top = max([float(c["total"]) for c in categories] + [1])
+    for c in categories:
+        c["pct"] = max(round(float(c["total"]) / cat_top * 100), 2)
+
+    best = query("""SELECT p.name, SUM(i.quantity) AS units, SUM(i.quantity * i.unit_price) AS total
+                    FROM order_items i JOIN orders o ON o.order_id = i.order_id
+                    JOIN products p ON p.product_id = i.product_id
+                    WHERE o.status <> 'Cancelled' GROUP BY p.product_id, p.name
+                    ORDER BY units DESC, total DESC LIMIT 5""")
+
+    # ---- orders by status ----
+    by_status = {r["status"]: r["n"] for r in query("SELECT status, COUNT(*) AS n FROM orders GROUP BY status")}
+    status_rows = [{"name": s, "n": by_status.get(s, 0)} for s in config.ORDER_STATUSES]
+    status_total = sum(r["n"] for r in status_rows) or 1
+    for r in status_rows:
+        r["pct"] = round(r["n"] / status_total * 100)
+
+    # ---- tables ----
     low_products = query("SELECT name, stock AS qty, reorder_level FROM products WHERE stock <= reorder_level ORDER BY stock")
     low_materials = query("SELECT name, quantity AS qty, reorder_level FROM materials WHERE quantity <= reorder_level ORDER BY quantity")
     recent = query("""SELECT o.*, c.name AS customer_name FROM orders o
                       JOIN customers c ON c.customer_id = o.customer_id
                       ORDER BY o.order_date DESC LIMIT 5""")
-    return render_template("admin/dashboard.html", stats=stats, recent=recent,
-                           low_items=low_products + low_materials)
+    top_customers = query("""SELECT c.name, COUNT(DISTINCT o.order_id) AS orders,
+                                    SUM(i.quantity * i.unit_price) AS total
+                             FROM orders o JOIN customers c ON c.customer_id = o.customer_id
+                             JOIN order_items i ON i.order_id = o.order_id
+                             WHERE o.status <> 'Cancelled' GROUP BY c.customer_id, c.name
+                             ORDER BY total DESC LIMIT 5""")
+    return render_template("admin/dashboard.html", stats=stats, recent=recent, chart=chart,
+                           categories=categories, best=best, status_rows=status_rows,
+                           top_customers=top_customers, low_items=low_products + low_materials,
+                           month_label=today.strftime("%B %Y"))
 
 
 # ====================== PRODUCTS (Create / Read / Update / Delete) ======================
