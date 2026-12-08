@@ -2,20 +2,108 @@
 {% block title %}Overview{% endblock %}
 {% block heading %}Good day, {{ admin_name }}.{% endblock %}
 {% block content %}
-<div class="admin-welcome-strip"><div><span class="eyebrow">STORE OVERVIEW</span><p>A clear view of what's happening across your store.</p></div><span class="admin-welcome-mark">CL</span></div>
+<style>
+  .dash-delta { display:inline-block; margin-left:6px; font-size:10px; font-weight:700; letter-spacing:0; }
+  .dash-delta.up { color:var(--good); } .dash-delta.down { color:var(--rust); } .dash-delta.flat { color:var(--ink-400); }
+  .admin-stats .stat .exact { display:block; margin:-2px 0 8px; color:var(--ink-400); font-size:10px; font-style:normal; font-variant-numeric:tabular-nums; }
+  .dash-row { display:grid; gap:16px; margin-bottom:16px; align-items:start; }
+  .dash-row.one { grid-template-columns:minmax(0,1fr); }
+  .dash-row.two { grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr); }
+  .dash-row.even { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .dash-note { margin:-6px 0 12px; color:var(--ink-400); font-size:10px; }
+  .linechart { width:100%; height:auto; display:block; }
+  .linechart .lc-grid { stroke:#e1dbcf; stroke-width:1; }
+  .linechart text { fill:var(--ink-400); font-size:10px; font-family:'Inter',sans-serif; }
+  .linechart .lc-area { fill:var(--sage); opacity:.12; }
+  .linechart .lc-line { fill:none; stroke:var(--sage); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; }
+  .linechart .lc-dash { fill:none; stroke:var(--brass); stroke-width:2.5; stroke-dasharray:5 5; stroke-linecap:round; }
+  .linechart .lc-dot { fill:var(--paper); stroke:var(--sage); stroke-width:2.5; }
+  .linechart .lc-dot.now { stroke:var(--brass); }
+  .linechart .lc-hit { fill:transparent; cursor:pointer; }
+  .linechart .lc-hit:hover + .lc-dot, .linechart .lc-hit:focus + .lc-dot { r:6.5; }
+  .hbar { display:grid; grid-template-columns:110px minmax(0,1fr) auto; gap:10px; align-items:center; margin-bottom:9px; font-size:11px; }
+  .hbar .track { height:8px; border-radius:99px; background:#ece6d8; overflow:hidden; }
+  .hbar .fill { display:block; height:100%; border-radius:99px; background:var(--sage); }
+  .hbar .fill.brass { background:var(--brass); }
+  .hbar b { font-weight:600; font-variant-numeric:tabular-nums; }
+  .hbar .lbl { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .attention { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; }
+  .attention a { flex:1 1 200px; display:block; padding:12px 14px; border:1px solid #e1dbcf; border-radius:var(--radius); background:#fbf9f4; text-decoration:none; color:var(--ink-900); }
+  .attention a b { display:block; font-size:18px; font-variant-numeric:tabular-nums; }
+  .attention a small { color:var(--ink-600); font-size:10px; }
+  .attention a.alert { border-color:#e6c9be; background:#fbf1ed; }
+  .admin-main .dash-table table { min-width:0; }
+  .admin-main .dash-table th, .admin-main .dash-table td { padding:10px 9px; }
+  @media (max-width:1000px){ .dash-row.two,.dash-row.even{ grid-template-columns:1fr; } }
+</style>
+
+<div class="admin-welcome-strip"><div><span class="eyebrow">STORE OVERVIEW</span><p>A clear view of what's happening across your store. Cancelled orders are excluded.</p></div><span class="admin-welcome-mark">CL</span></div>
+
+{% macro delta(v) %}{% if v is none %}{% elif v > 0 %}<span class="dash-delta up">▲ {{ v }}%</span>{% elif v < 0 %}<span class="dash-delta down">▼ {{ -v }}%</span>{% else %}<span class="dash-delta flat">— 0%</span>{% endif %}{% endmacro %}
+
 <div class="stats admin-stats">
-  <div class="stat"><small>Sales this month</small><b>{{ stats.sales_month | peso }}</b><span>MONTH TO DATE</span></div>
-  <div class="stat"><small>Total orders</small><b>{{ stats.orders_total }}</b><span>ALL TIME</span></div>
-  <div class="stat"><small>Pending orders</small><b>{{ stats.orders_pending }}</b><span>NEEDS ATTENTION</span></div>
-  <div class="stat"><small>Customers</small><b>{{ stats.customers }}</b><span>REGISTERED</span></div>
+  <div class="stat"><small>Revenue</small><b>{{ stats.revenue | compact }}</b><em class="exact">{{ stats.revenue | peso }}</em><span>+ {{ stats.delivery_fees | peso }} DELIVERY FEES</span></div>
+  <div class="stat"><small>Orders</small><b>{{ stats.orders }}</b><em class="exact">{{ '{:,}'.format(stats.units) }} units sold</em><span>{{ stats.cancelled }} CANCELLED NOT COUNTED</span></div>
+  <div class="stat"><small>Customers</small><b>{{ stats.customers_ordered }}</b><em class="exact">who ordered</em><span>{{ stats.customers }} REGISTERED IN TOTAL</span></div>
+  <div class="stat"><small>Average order</small><b>{{ stats.avg_order | compact }}</b><em class="exact">{{ stats.avg_order | peso }}</em><span>REVENUE ÷ ORDERS</span></div>
 </div>
+<div class="stats admin-stats">
+  <div class="stat"><small>Sales this month</small><b>{{ stats.sales_month | compact }}</b><em class="exact">{{ stats.sales_month | peso }}</em><span>MONTH TO DATE{{ delta(stats.sales_change) }}</span></div>
+  <div class="stat"><small>Orders this month</small><b>{{ stats.orders_month }}</b><em class="exact">{{ month_label }}</em><span>MONTH TO DATE{{ delta(stats.orders_change) }}</span></div>
+  <div class="stat"><small>Pending orders</small><b>{{ stats.orders_pending }}</b><em class="exact">waiting to be confirmed</em><span>NEEDS ATTENTION</span></div>
+  <div class="stat"><small>Unpaid orders</small><b>{{ stats.unpaid_count }}</b><em class="exact">{{ stats.unpaid_amount | peso }} incl. delivery</em><span>NOT YET PAID</span></div>
+</div>
+
+<div class="dash-row one">
+  <section class="panel admin-panel"><div class="panel-heading"><div><span class="eyebrow">TREND</span><h3>Revenue by month</h3></div></div>
+    <p class="dash-note">Last 12 months. The dashed segment is {{ month_label }}, still in progress. Hover a point to see its value.</p>
+    <svg class="linechart" viewBox="0 0 {{ chart.W }} {{ chart.H }}" role="img" aria-label="Revenue by month">
+      {% for g in chart.grid %}<line class="lc-grid" x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ g.y }}" y2="{{ g.y }}"/><text x="{{ chart.left - 8 }}" y="{{ g.y + 3 }}" text-anchor="end">{{ g.value | compact }}</text>{% endfor %}
+      <polygon class="lc-area" points="{{ chart.area }}"/>
+      <polyline class="lc-line" points="{{ chart.line }}"/>
+      {% if chart.dash %}<polyline class="lc-dash" points="{{ chart.dash }}"/>{% endif %}
+      {% for p in chart.points %}
+      <text x="{{ p.x }}" y="{{ chart.bottom + 20 }}" text-anchor="middle">{{ p.ym }}</text>
+      <circle class="lc-hit" cx="{{ p.x }}" cy="{{ p.y }}" r="14" tabindex="0"><title>{{ p.ym }}: {{ p.total | peso }} · {{ p.orders }} orders</title></circle>
+      <circle class="lc-dot {{ 'now' if loop.last }}" cx="{{ p.x }}" cy="{{ p.y }}" r="4.5" pointer-events="none"/>
+      {% endfor %}
+    </svg>
+  </section>
+</div>
+
+<div class="attention">
+  <a href="{{ url_for('admin.orders') }}" class="{{ 'alert' if stats.orders_pending }}"><b>{{ stats.orders_pending }}</b><small>Pending orders to confirm</small></a>
+  <a href="{{ url_for('admin.orders') }}" class="{{ 'alert' if stats.unpaid_count }}"><b>{{ stats.unpaid_count }} · {{ stats.unpaid_amount | peso }}</b><small>Unpaid orders (not cancelled)</small></a>
+  <a href="{{ url_for('admin.inventory') }}" class="{{ 'alert' if low_items }}"><b>{{ low_items | length }}</b><small>Items at or below reorder level</small></a>
+</div>
+
+<div class="dash-row two">
+  <section class="panel admin-panel"><div class="panel-heading"><div><span class="eyebrow">MIX</span><h3>Revenue by category</h3></div></div>
+    {% for c in categories %}<div class="hbar"><span class="lbl">{{ c.name }}</span><span class="track"><span class="fill" style="width:{{ c.pct }}%"></span></span><b title="{{ c.total | peso }}">{{ c.total | compact }}</b></div>{% else %}<p>No sales yet.</p>{% endfor %}
+  </section>
+  <section class="panel admin-panel"><div class="panel-heading"><div><span class="eyebrow">ORDERS</span><h3>By status</h3></div><a href="{{ url_for('admin.orders') }}">All orders →</a></div>
+    {% for s in status_rows %}<div class="hbar"><span class="lbl">{{ s.name }}</span><span class="track"><span class="fill {{ 'brass' if s.name in ('Pending', 'Cancelled') }}" style="width:{{ s.pct }}%"></span></span><b>{{ s.n }}</b></div>{% endfor %}
+  </section>
+</div>
+
+<div class="dash-row even">
+  <section class="panel admin-panel"><div class="panel-heading"><div><span class="eyebrow">BEST SELLERS</span><h3>Top products</h3></div><a href="{{ url_for('admin.products') }}">Products →</a></div>
+    <div class="admin-table-wrap dash-table"><table><tr><th>Product</th><th class="num">Units</th><th class="num">Revenue</th></tr>
+    {% for p in best %}<tr><td>{{ p.name }}</td><td class="num">{{ p.units }}</td><td class="num">{{ p.total | peso }}</td></tr>{% else %}<tr><td colspan="3">No sales yet.</td></tr>{% endfor %}</table></div>
+  </section>
+  <section class="panel admin-panel"><div class="panel-heading"><div><span class="eyebrow">CUSTOMERS</span><h3>Top customers</h3></div><a href="{{ url_for('admin.customers') }}">Customers →</a></div>
+    <div class="admin-table-wrap dash-table"><table><tr><th>Customer</th><th class="num">Orders</th><th class="num">Spent</th></tr>
+    {% for c in top_customers %}<tr><td>{{ c.name }}</td><td class="num">{{ c.orders }}</td><td class="num">{{ c.total | peso }}</td></tr>{% else %}<tr><td colspan="3">No orders yet.</td></tr>{% endfor %}</table></div>
+  </section>
+</div>
+
 <div class="admin-dashboard-grid">
   <section class="panel admin-panel"><div class="panel-heading"><div><span class="eyebrow">LATEST ACTIVITY</span><h3>Recent orders</h3></div><a href="{{ url_for('admin.orders') }}">All orders →</a></div>
-    <div class="admin-table-wrap"><table><tr><th>Order</th><th>Customer</th><th>Status</th><th class="num">Total</th></tr>
-    {% for o in recent %}<tr><td><a href="{{ url_for('admin.order_detail', order_id=o.order_id) }}">#{{ '%06d' % o.order_id }}</a></td><td>{{ o.customer_name }}</td><td><span class="pill">{{ o.status }}</span></td><td class="num">{{ o.total_amount | peso }}</td></tr>{% else %}<tr><td colspan="4">No orders yet.</td></tr>{% endfor %}</table></div>
+    <div class="admin-table-wrap dash-table"><table><tr><th>Order</th><th>Customer</th><th>Date</th><th>Status</th><th class="num">Total</th></tr>
+    {% for o in recent %}<tr><td><a href="{{ url_for('admin.order_detail', order_id=o.order_id) }}">#{{ '%06d' % o.order_id }}</a></td><td>{{ o.customer_name }}</td><td>{{ o.order_date | dt }}</td><td><span class="pill">{{ o.status }}</span></td><td class="num">{{ o.total_amount | peso }}</td></tr>{% else %}<tr><td colspan="5">No orders yet.</td></tr>{% endfor %}</table></div>
   </section>
   <section class="panel admin-panel"><div class="panel-heading"><div><span class="eyebrow">STOCK WATCH</span><h3>Needs restocking</h3></div><a href="{{ url_for('admin.inventory') }}">Inventory →</a></div>
-    <div class="admin-table-wrap"><table><tr><th>Item</th><th class="num">Left</th><th class="num">Reorder at</th></tr>
+    <div class="admin-table-wrap dash-table"><table><tr><th>Item</th><th class="num">Left</th><th class="num">Reorder at</th></tr>
     {% for i in low_items %}<tr><td>{{ i.name }}</td><td class="num"><span class="pill {{ 'bad' if i.qty <= 0 else 'warn' }}">{{ i.qty }}</span></td><td class="num">{{ i.reorder_level }}</td></tr>{% else %}<tr><td colspan="3">Everything is well stocked.</td></tr>{% endfor %}</table></div>
   </section>
 </div>
